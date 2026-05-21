@@ -1,0 +1,68 @@
+{
+  "name": "@zakkster/lite-signal-gsap",
+  "version": "1.0.1",
+  "description": "Zero-GC bridge between GSAP and @zakkster/lite-signal. Pool-backed proxy tweens, reactive-target smooth-follow, auto-cleanup inside effects. No per-frame allocations.",
+  "author": "Zahary Shinikchiev <shinikchiev@yahoo.com>",
+  "license": "MIT",
+  "type": "module",
+  "main": "./SignalGsap.js",
+  "module": "./SignalGsap.js",
+  "types": "./SignalGsap.d.ts",
+  "exports": {
+    ".": {
+      "types": "./SignalGsap.d.ts",
+      "import": "./SignalGsap.js",
+      "default": "./SignalGsap.js"
+    }
+  },
+  "files": [
+    "SignalGsap.js",
+    "SignalGsap.d.ts",
+    "README.md",
+    "llms.txt",
+    "LICENSE.txt"
+  ],
+  "scripts": {
+    "test": "node --test --test-reporter=spec",
+    "test:gc": "node --expose-gc --test --test-reporter=spec"
+  },
+  "keywords": [
+    "signal",
+    "signals",
+    "reactive",
+    "reactivity",
+    "gsap",
+    "tween",
+    "tweening",
+    "animation",
+    "smooth-follow",
+    "interpolation",
+    "zero-gc",
+    "zero-allocation",
+    "object-pool",
+    "performance",
+    "lite-signal",
+    "twitch",
+    "overlay",
+    "canvas",
+    "webgl",
+    "game"
+  ],
+  "dependencies": {
+    "@zakkster/lite-signal": "^1.1.0",
+    "gsap": "^3.0.0"
+  },
+  "homepage": "https://github.com/PeshoVurtoleta/lite-signal-gsap#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PeshoVurtoleta/lite-signal-gsap.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PeshoVurtoleta/lite-signal-gsap/issues",
+    "email": "shinikchiev@yahoo.com"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false
+}

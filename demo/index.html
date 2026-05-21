@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lite-signal-gsap · phase chase</title>
+    <style>
+        :root {
+            --bg: #0b0c0e;
+            --bg-2: #14161a;
+            --grid: #1f2126;
+            --amber: #ffb000;
+            --amber-d: #c98400;
+            --amber-f: #ffb00010;
+            --text: #d7d7d2;
+            --text-d: #8a8a82;
+            --line: #2a2c33;
+        }
+
+        @font-face {
+            font-family: 'BerkeleyMono-fallback';
+            src: local('JetBrains Mono'), local('IBM Plex Mono'), local('Menlo');
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #stage {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+        }
+
+        .panel {
+            position: fixed;
+            background: var(--bg-2);
+            border: 1px solid var(--line);
+            padding: 18px 20px;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 0 1px rgba(255, 176, 0, 0.04);
+        }
+
+        #hud {
+            top: 24px;
+            right: 24px;
+            min-width: 240px;
+        }
+
+        #controls {
+            bottom: 24px;
+            left: 24px;
+            min-width: 320px;
+        }
+
+        h1 {
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--amber);
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        h1 small {
+            color: var(--text-d);
+            font-weight: 400;
+            letter-spacing: 0.1em;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            padding: 3px 0;
+            border-bottom: 1px solid transparent;
+        }
+
+        .row + .row {
+            border-top: 1px dashed var(--line);
+        }
+
+        .row .label {
+            color: var(--text-d);
+        }
+
+        .row .val {
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+        }
+
+        .row .val.amber {
+            color: var(--amber);
+        }
+
+        .ease-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-top: 12px;
+        }
+
+        .ease-grid button {
+            background: transparent;
+            border: 1px solid var(--line);
+            color: var(--text-d);
+            font: inherit;
+            padding: 6px 10px;
+            cursor: pointer;
+            text-align: left;
+            letter-spacing: 0.05em;
+            transition: all 120ms ease;
+        }
+
+        .ease-grid button:hover {
+            color: var(--text);
+            border-color: var(--amber-d);
+        }
+
+        .ease-grid button.active {
+            color: var(--amber);
+            border-color: var(--amber);
+            background: var(--amber-f);
+        }
+
+        .slider {
+            display: grid;
+            grid-template-columns: 70px 1fr 50px;
+            align-items: center;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .slider label {
+            color: var(--text-d);
+        }
+
+        .slider output {
+            text-align: right;
+            color: var(--amber);
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--line);
+            height: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            background: var(--amber);
+            cursor: pointer;
+            border-radius: 0;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            background: var(--amber);
+            cursor: pointer;
+            border: none;
+            border-radius: 0;
+        }
+
+        .legend {
+            position: fixed;
+            top: 24px;
+            left: 24px;
+            font-size: 11px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-d);
+        }
+
+        .legend strong {
+            display: block;
+            color: var(--amber);
+            font-size: 18px;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .legend em {
+            font-style: normal;
+            color: var(--text);
+            letter-spacing: 0.06em;
+            text-transform: none;
+            font-size: 12px;
+        }
+
+        .corner {
+            position: fixed;
+            color: var(--text-d);
+            font-size: 10px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        .corner-br {
+            bottom: 12px;
+            right: 16px;
+        }
+    </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div class="legend">
+    <strong>PHASE CHASE</strong>
+    <em>@zakkster/lite-signal-gsap · ease comparison</em>
+</div>
+
+<div id="hud" class="panel">
+    <h1>BRIDGE STATS
+        <small>LIVE</small>
+    </h1>
+    <div class="row"><span class="label">fps</span> <span class="val amber" id="fps">—</span></div>
+    <div class="row"><span class="label">live tweens</span> <span class="val" id="liveTweens">—</span></div>
+    <div class="row"><span class="label">pool / cap</span> <span class="val" id="pool">—</span></div>
+    <div class="row"><span class="label">retargets</span> <span class="val" id="retargets">—</span></div>
+    <div class="row"><span class="label">retargets/s</span> <span class="val amber" id="rps">—</span></div>
+    <div class="row"><span class="label">hwm</span> <span class="val" id="hwm">—</span></div>
+</div>
+
+<div id="controls" class="panel">
+    <h1>CONTROL
+        <small>EASE × DURATION</small>
+    </h1>
+    <div class="slider">
+        <label for="dur">duration</label>
+        <input type="range" id="dur" min="0.05" max="2.0" step="0.05" value="0.4">
+        <output id="durOut">0.40s</output>
+    </div>
+    <div class="ease-grid" id="easeGrid"></div>
+</div>
+
+<div class="corner corner-br">move pointer to drive carrier</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12/+esm",
+            "@zakkster/lite-signal": "https://cdn.jsdelivr.net/npm/@zakkster/lite-signal@1.1/+esm",
+            "@zakkster/lite-signal-gsap": "../SignalGsap.js"
+        }
+    }
+
+
+</script>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

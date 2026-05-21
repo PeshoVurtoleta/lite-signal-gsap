@@ -1,0 +1,66 @@
+# @zakkster/lite-signal-gsap
+
+> Zero-GC bridge between GSAP and @zakkster/lite-signal. Drives reactive signal nodes from GSAP tweens with a preallocated proxy pool. No per-frame allocations after warmup. Auto-cleanup when used inside lite-signal effects.
+
+The library exists because reactive state libraries and animation libraries usually do not compose without GC pressure. Each frame, an animation tick mutates state, and naive bridges allocate closures, objects, or both. lite-signal-gsap pools the bridge objects (the "proxy" GSAP tweens against) so the per-frame cost collapses to one indexed property write plus one signal.set call. The standout feature is `tweenToSignal`, which retargets a live tween in-place whenever a reactive target value changes — useful for cursor-follow, networked-value smoothing, and physics-style chase behavior.
+
+## Core API
+
+- [tweenSignal(signal, target, vars)](SignalGsap.js): Tween a numeric signal toward a target value. Returns a callable `stop` handle with `.tween` attached. Auto-killed when called inside an effect that re-runs.
+- [tweenToSignal(outputSignal, targetSignal, vars)](SignalGsap.js): Tween an output signal toward a reactive target. Every change to the target retargets the live tween via GSAP overwrite. Only `onSettle` is exposed (not `onComplete` / `onInterrupt`) because per-tween hooks fire per-retarget in this watcher. The proxy slot, onUpdate handler, and onUpdateParams array are all reused across retargets.
+- [tweenRecordSignal(signalRecord, targets, vars)](SignalGsap.js): Tween a plain record whose values are signals (e.g. `{x: signal(0), y: signal(0)}`). One GSAP tween drives N signal.set calls per frame.
+- [killTweensOf(target?)](SignalGsap.js): Kill every live tween targeting the given scalar signal or signal record. Omit `target` to kill all bridge tweens.
+- [isTweening(target)](SignalGsap.js): Returns true if at least one live tween targets the signal. Delegates the active-state check to `gsap.isTweening` so semantics match GSAP exactly.
+- [configure(opts)](SignalGsap.js): Set pool size, growth policy, and global default vars. Must be called before the first tween; later calls throw.
+- [stats()](SignalGsap.js): Snapshot of liveTweens, pooledProxies, proxyPoolCapacity, poolHighWaterMark, retargetCount.
+
+## Allocation profile
+
+- Per construction: one proxy slot claimed from the preallocated pool; one callable handle returned. GSAP itself allocates internally; that is outside the bridge.
+- Per frame in steady state: zero allocations from this library. GSAP's ticker invokes a module-scoped onUpdate that does `proxy._sig.set(proxy.value)` (scalar) or a `for...in` loop of set calls (record).
+- Per retarget (tweenToSignal only): one new GSAP tween created via overwrite. The proxy slot, onUpdate handler, and the 2-slot onUpdateParams array are reused. The bridge contributes no allocations.
+
+## Design constraints
+
+- The library does not implement an easing engine; GSAP eases work natively and `@zakkster/lite-ease` curves are passed as `(progress: number) => number` which GSAP accepts directly.
+- Generation counters on each proxy guard against GSAP overwrite races: a stale onUpdate firing after retarget is rejected by the gen check, preventing the old tween from writing to a signal it no longer owns.
+- The pool uses high-water-mark tracking; `growthPolicy: "throw"` is the default to surface accidental leaks. Switch to `"grow"` only after profiling.
+- Record signals share a pooled proxy. Mixing wildly different record shapes on one pool polymorphises V8's hidden class for the proxy. Use stable shapes per app, or split into scalar `tweenSignal` calls for disjoint fields.
+
+## Auto-cleanup semantics
+
+Every tween constructor calls `onCleanup(stop)` unconditionally. lite-signal's `onCleanup` is a silent no-op outside a tracking context, so:
+- Created inside an `effect` / `computed` / `watch` body: the tween is killed when the observer re-runs or disposes.
+- Created outside any observer: the call is harmless; lifetime is managed via the returned `stop` handle.
+
+## Example: smooth cursor follow
+
+```js
+import { signal } from "@zakkster/lite-signal";
+import { tweenToSignal } from "@zakkster/lite-signal-gsap";
+
+const cursorX = signal(0);
+const cursorY = signal(0);
+const playerX = signal(0);
+const playerY = signal(0);
+
+window.addEventListener("pointermove", (e) => {
+    cursorX.set(e.clientX);
+    cursorY.set(e.clientY);
+});
+
+tweenToSignal(playerX, cursorX, { duration: 0.3, ease: "power2.out" });
+tweenToSignal(playerY, cursorY, { duration: 0.3, ease: "power2.out" });
+```
+
+## Source
+
+- [SignalGsap.js](SignalGsap.js): Single-file ESM implementation.
+- [SignalGsap.d.ts](SignalGsap.d.ts): TypeScript declarations.
+- [README.md](README.md): Full prose documentation with rationale, API reference, benchmarks, and proxy-monomorphism guidance.
+
+## Optional
+
+- [@zakkster/lite-signal](https://www.npmjs.com/package/@zakkster/lite-signal): The reactive primitive this library bridges. Required peer dependency.
+- [@zakkster/lite-ease](https://www.npmjs.com/package/@zakkster/lite-ease): Companion easing math library. Easing functions can be passed to any tween's `ease` field directly without a bridge.
+- [GSAP](https://gsap.com/): The animation engine driving the bridge. Required peer dependency.
